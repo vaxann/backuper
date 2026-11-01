@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly Docker backup to the NAS
+
+[Timer]
+OnCalendar=*-*-* 04:00:00 Europe/Belgrade
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

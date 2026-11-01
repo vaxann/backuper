@@ -1,0 +1,56 @@
+# Backuper settings. Sourced by backup.sh, restore.sh and install.sh.
+
+# restic repository on the Synology NAS, over SFTP (ssh alias from ~/.ssh/config).
+# Synology's SFTP root is the list of shares, so /backup is /volume1/backup.
+export RESTIC_REPOSITORY="sftp:synology-serbia:/backup/dev-server-docker"
+export RESTIC_PASSWORD_FILE="$HOME/.config/backuper/restic-password"
+RESTIC_HOST="dev-server"
+
+# Local working dirs. The staging path stays the same on every run, so restic
+# finds the previous snapshot as a parent.
+STATE_DIR="$HOME/.cache/backuper"
+STAGING="$STATE_DIR/staging"
+
+# Helper image (alpine + sqlite + tar) that reads volumes; built from helper/.
+HELPER_IMAGE="backuper-helper:local"
+
+# Compose projects that are not backed up (torrentlasso dev env: mongo, redis-dev).
+SKIP_PROJECTS=(local)
+
+# Compose working dirs (globs) that are not backed up: throwaway stacks that
+# agent jobs start under ~/.claude.
+SKIP_WORKDIRS=("$HOME/.claude/*")
+
+# Paths inside a volume or bind mount that are not copied. The key is the volume
+# name or the absolute bind source; the value is a space-separated list of paths
+# relative to the mount root. Caches, rebuildable indexes, git clones, Redis AOF
+# (dump.rdb is taken instead).
+declare -A MOUNT_EXCLUDES=(
+  [kb-index]="bleve repos"
+  [words-learner_words-data]="tts-cache"
+  [vpn-zerotier_redis-data]="appendonlydir"
+)
+
+# Extra host paths copied into every backup.
+EXTRA_PATHS=(
+  "$HOME/.config/knowledge-base-mcp"
+)
+
+# Directories skipped while looking for .env files in a project repo.
+ENV_SEARCH_PRUNE=(node_modules .git .claude vendor dist build .venv venv target .next)
+ENV_SEARCH_DEPTH=4
+
+# Retention.
+KEEP_DAILY=7
+KEEP_WEEKLY=4
+KEEP_MONTHLY=6
+
+# Integrity check: day of week (1 = Monday ... 7 = Sunday) and share of pack
+# data read back from the NAS.
+CHECK_WEEKDAY=7
+CHECK_READ_SUBSET="5%"
+
+# Notifications through notificator (notificator-native on this host).
+NOTIFY_URL="http://127.0.0.1:54210"
+NOTIFY_TOKEN_FILE="$HOME/.config/backuper/notificator-token"
+NOTIFY_ON_SUCCESS=1

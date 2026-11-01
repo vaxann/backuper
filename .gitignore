@@ -1,0 +1,11 @@
+# Secrets live in ~/.config/backuper/, never here; these are guards.
+restic-password
+notificator-token
+*.token
+.env
+.env.*
+*.key
+*.pem
+# Local restore / staging leftovers
+backuper-restore/
+staging/
