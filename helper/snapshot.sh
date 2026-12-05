@@ -6,6 +6,10 @@
 # Env: EXCLUDES (paths relative to /src), HOST_UID, HOST_GID.
 set -eu
 
+# Whatever happens, leave /dst owned by the backup user: root-owned leftovers
+# would stop the next run from cleaning the staging dir.
+trap 'chown -R "${HOST_UID}:${HOST_GID}" /dst' EXIT
+
 cd /src
 list=/tmp/exclude.list
 dbs=/tmp/sqlite.list
@@ -29,10 +33,12 @@ done
 
 # Exit code 1 means "file changed as we read it": fine for logs and caches.
 rc=0
-tar -C /src --anchored --no-wildcards --exclude-from="$list" -cf - . \
-  | tar -C /dst -xf - || rc=$?
+tar -C /src --anchored --no-wildcards --exclude-from="$list" -cf - . 2>/tmp/tar.err \
+  | tar -C /dst -xf - 2>>/tmp/tar.err || rc=$?
 if [ "$rc" -gt 1 ]; then
-  echo "tar failed with code $rc" >&2
+  # One line per file, can be thousands (e.g. a full disk): show the start only.
+  head -n 20 /tmp/tar.err >&2
+  echo "tar failed with code $rc ($(wc -l </tmp/tar.err) errors)" >&2
   exit 1
 fi
 
@@ -63,5 +69,4 @@ done <"$dbs"
 # the original owners are kept in a manifest that restore.sh applies.
 (cd /dst && find . -exec stat -c '%u:%g %n' {} + >/tmp/owners)
 mv /tmp/owners /dst/.backuper-owners
-chown -R "${HOST_UID}:${HOST_GID}" /dst
 exit "$fail"

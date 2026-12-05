@@ -10,6 +10,8 @@ RESTIC_HOST="dev-server"
 # finds the previous snapshot as a parent.
 STATE_DIR="$HOME/.cache/backuper"
 STAGING="$STATE_DIR/staging"
+# Free space needed on the staging filesystem before collecting (staging is ~2G).
+MIN_FREE_GB=10
 
 # Helper image (alpine + sqlite + tar) that reads volumes; built from helper/.
 HELPER_IMAGE="backuper-helper:local"

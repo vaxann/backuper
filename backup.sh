@@ -32,9 +32,25 @@ on_exit() {
 }
 trap on_exit EXIT
 
+# A failed helper run can leave files the backup user cannot delete; remove
+# them as root through a throwaway container.
+clean_staging() {
+  rm -rf "$STAGING" 2>/dev/null && return
+  log "staging has files we cannot delete, removing through docker"
+  docker run --rm --network none -v "$STATE_DIR:/state" alpine:3.21 rm -rf /state/staging
+  [[ ! -e $STAGING ]] || { fail "cannot clean $STAGING"; exit 1; }
+}
+
 # --- collect -----------------------------------------------------------------
 log "staging: $STAGING"
-rm -rf "$STAGING"
+clean_staging
+
+free_gb=$(df --output=avail -BG "$STATE_DIR" | tail -n1 | tr -dc 0-9)
+if ((free_gb < MIN_FREE_GB)); then
+  fail "only ${free_gb}G free on $(df --output=target "$STATE_DIR" | tail -n1), need ${MIN_FREE_GB}G"
+  exit 1
+fi
+
 mkdir -p "$STAGING"
 chmod 700 "$STAGING"
 
@@ -103,7 +119,7 @@ if [[ $(date +%u) == "$CHECK_WEEKDAY" ]]; then
   restic check --read-data-subset="$CHECK_READ_SUBSET" --quiet || fail "restic check found problems"
 fi
 
-rm -rf "$STAGING"
+clean_staging
 repo_size=$(restic stats --mode raw-data --json --quiet | jq -r '.total_size' | numfmt --to=iec)
 duration=$(($(date +%s) - START))
 log "done in ${duration}s, repo $repo_size"
