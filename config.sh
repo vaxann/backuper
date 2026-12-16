@@ -59,6 +59,8 @@ HOME_EXCLUDES=(
   "$HOME/.claude-empty-*" "$HOME/.claude.json.tmp.*" "$HOME/.claude/debug" "$HOME/.claude/telemetry"
   "$HOME/.config/herdr/*.sock" "$HOME/.config/herdr/*.log"
   "$HOME/cloudflared.deb"
+  # Scratch dir of restore.sh.
+  "$HOME/backuper-restore"
   # Downloaded movies used as test data for the torrentlasso edge.
   "$HOME/pet-projects/torrentlasso-pwa/edge/data"
   # torrentlasso dev env (skipped above) and its old root-owned transmission config.
