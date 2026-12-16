@@ -75,6 +75,22 @@ systemctl --user list-timers backuper.timer
 On a new server: install restic, put the password into `~/.config/backuper/restic-password`,
 `source config.sh`, then `restic restore latest --target ~/backuper-restore` and follow the steps above.
 
+## NVMe / PCIe monitor
+
+`monitor/pcie-monitor.sh` runs hourly (`pcie-monitor.timer`). The system SSD logs
+thousands of corrected PCIe errors (`RxErr`) per hour; the monitor watches that the
+link does not get worse. It reads the kernel's AER counters from
+`/sys/bus/pci/devices/<dev>/aer_dev_*` and SMART through `sudo -n smartctl`, keeps
+state in `~/.cache/backuper/pcie-monitor.json` and notifies through notificator:
+
+| Priority | When |
+|---|---|
+| critical | the disk is gone or not `live`; any non-fatal or fatal PCIe error |
+| high | corrected errors above `PCIE_COR_ALERT_PER_HOUR` per hour (at most every `PCIE_ALERT_COOLDOWN_H` hours); SMART failed, critical warning or new media errors |
+| low | daily report after `PCIE_REPORT_HOUR` (Belgrade time): errors for 24h vs. the previous 24h, SMART summary |
+
+`monitor/pcie-monitor.sh --report` prints and sends the report now.
+
 ## Setup
 
 `./install.sh` (idempotent): generates the restic password if missing, builds the

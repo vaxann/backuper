@@ -52,6 +52,15 @@ KEEP_MONTHLY=6
 CHECK_WEEKDAY=7
 CHECK_READ_SUBSET="5%"
 
+# PCIe / NVMe monitor (monitor/pcie-monitor.sh): the system SSD and its link.
+PCIE_DEVICE="0000:01:00.0"
+NVME_CTRL="nvme0"
+# Baseline in Dec 2026 is ~900 corrected errors/hour.
+PCIE_COR_ALERT_PER_HOUR=3000
+PCIE_ALERT_COOLDOWN_H=6
+PCIE_REPORT_HOUR=9
+PCIE_DAILY_REPORT=1
+
 # Notifications through notificator (notificator-native on this host).
 NOTIFY_URL="http://127.0.0.1:54210"
 NOTIFY_TOKEN_FILE="$HOME/.config/backuper/notificator-token"

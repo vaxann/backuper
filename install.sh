@@ -29,7 +29,7 @@ fi
 
 units="$HOME/.config/systemd/user"
 mkdir -p "$units"
-cp "$BASE/systemd/backuper.service" "$BASE/systemd/backuper.timer" "$units/"
+cp "$BASE"/systemd/*.service "$BASE"/systemd/*.timer "$units/"
 systemctl --user daemon-reload
-systemctl --user enable --now backuper.timer
-systemctl --user list-timers backuper.timer --no-pager
+systemctl --user enable --now backuper.timer pcie-monitor.timer
+systemctl --user list-timers backuper.timer pcie-monitor.timer --no-pager

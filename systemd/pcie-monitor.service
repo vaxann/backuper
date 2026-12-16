@@ -1,0 +1,6 @@
+[Unit]
+Description=Check NVMe disk PCIe errors and SMART
+
+[Service]
+Type=oneshot
+ExecStart=%h/pet-projects/backuper/monitor/pcie-monitor.sh
