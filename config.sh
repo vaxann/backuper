@@ -38,6 +38,38 @@ EXTRA_PATHS=(
   "$HOME/.config/knowledge-base-mcp"
 )
 
+# --- Home snapshot (tag "home") ---------------------------------------------------
+# The whole home dir goes into a second snapshot every night: project dirs with
+# their .git (unpushed commits, stashes, untracked files), Claude Code sessions
+# (~/.claude, ~/.claude.json), herdr sessions and worktrees, dotfiles, ~/.ssh.
+# Restored in place, it gives back the same tree at the same paths.
+HOME_BACKUP=1
+# Not backed up: caches, toolchains and editor servers (reinstallable), build
+# output and dependencies (rebuildable), bulk test data. restic patterns: an
+# absolute path matches that path, a bare name matches it at any depth. Dirs with
+# a CACHEDIR.TAG (cargo target/, etc.) are skipped too. Bind-mounted data dirs of
+# containers are added at run time: their consistent copy is in the docker snapshot.
+HOME_EXCLUDES=(
+  "$HOME/.cache" "$HOME/.npm" "$HOME/.nvm" "$HOME/.rustup" "$HOME/.cargo/registry" "$HOME/.cargo/git"
+  "$HOME/go/pkg" "$HOME/.cursor-server" "$HOME/.vscode-server" "$HOME/.vscode-server-insiders"
+  "$HOME/.zed_server" "$HOME/.espressif" "$HOME/.platformio" "$HOME/esp"
+  "$HOME/.local/share/claude" "$HOME/.local/share/zed" "$HOME/.local/share/Trash"
+  "$HOME/.local/share/zig-*" "$HOME/.local/share/nvim/lazy" "$HOME/.local/share/nvim/mason"
+  "$HOME/.local/share/empryo/lazy" "$HOME/.local/share/empryo/mason"
+  "$HOME/.claude-empty-*" "$HOME/.claude.json.tmp.*" "$HOME/.claude/debug" "$HOME/.claude/telemetry"
+  "$HOME/.config/herdr/*.sock" "$HOME/.config/herdr/*.log"
+  "$HOME/cloudflared.deb"
+  # Downloaded movies used as test data for the torrentlasso edge.
+  "$HOME/pet-projects/torrentlasso-pwa/edge/data"
+  # torrentlasso dev env (skipped above) and its old root-owned transmission config.
+  "$HOME/pet-projects/torrentlasso/environment/local" "$HOME/pet-projects/torrentlasso/environment/transmission"
+  node_modules .venv venv __pycache__ .next .turbo .gradle .pio managed_components .pytest_cache .mypy_cache
+)
+
+# System files copied as root into the docker snapshot (_host/system/system.tar),
+# plus package lists. Needs passwordless sudo; skipped with a warning without it.
+SYSTEM_PATHS=(/etc /usr/local /opt /root /var/spool/cron)
+
 # Directories skipped while looking for .env files in a project repo.
 ENV_SEARCH_PRUNE=(node_modules .git .claude vendor dist build .venv venv target .next)
 ENV_SEARCH_DEPTH=4

@@ -121,6 +121,12 @@ collect_container() {
     else
       log "  $type $src -> $dest ($name)"
       snapshot_mount "$type" "$src" "$udir/data/$name/$(sanitize "$dest")"
+      # Where each copy came from, for restore.sh docker-data and the home excludes.
+      printf '%s\t%s\t%s\t%s\t%s\n' "$type" "$src" "${udir#"$STAGING"/}/data/$name/$(sanitize "$dest")" \
+        "$name" "$dest" >>"$STAGING/_host/meta/mounts.tsv"
+      if [[ $type == volume ]]; then
+        docker volume inspect "$src" >"$udir/meta/volume.$src.json" || fail "volume inspect $src failed"
+      fi
     fi
   done < <(jq -r '.[0].Mounts[] | [.Type, (if .Type == "volume" then .Name else .Source end), .Destination, (.RW | tostring)] | @tsv' <<<"$json")
 }

@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Nightly backup of Docker container configs and data to the NAS (restic over SFTP).
 #
+# Two snapshots per run: "nightly" (docker configs, volume copies, db dumps,
+# machine manifests from the staging dir) and "home" (the whole home dir, see
+# HOME_EXCLUDES in config.sh).
+#
 #   backup.sh            full run: collect, upload, retention, weekly check
 #   backup.sh --dry-run  collect into the staging dir only, no upload
 set -euo pipefail
@@ -9,6 +13,7 @@ BASE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$BASE/config.sh"
 source "$BASE/lib/common.sh"
 source "$BASE/lib/collect.sh"
+source "$BASE/lib/workspace.sh"
 export PATH="$HOME/.local/bin:$PATH"
 
 DRY_RUN=0
@@ -51,8 +56,10 @@ if ((free_gb < MIN_FREE_GB)); then
   exit 1
 fi
 
-mkdir -p "$STAGING"
+mkdir -p "$STAGING/_host/meta"
 chmod 700 "$STAGING"
+printf '# type\tsource (volume name or host dir)\tpath in snapshot\tcontainer\tmount point\n' \
+  >"$STAGING/_host/meta/mounts.tsv"
 
 # Rebuilt every run (cached, ~1s) so edits to helper/snapshot.sh take effect.
 docker build -q -t "$HELPER_IMAGE" "$BASE/helper" >/dev/null || { fail "helper image build failed"; exit 1; }
@@ -92,6 +99,8 @@ done
 
 log "== host"
 collect_global
+collect_repos "$STAGING/_host/workspace"
+collect_system "$STAGING/_host/system"
 printf '%s\n' "${ERRORS[@]}" "${WARNINGS[@]}" >"$STAGING/_host/meta/collect-problems.txt"
 
 SIZE=$(du -sh "$STAGING" | cut -f1)
@@ -110,6 +119,15 @@ added=$(jq -r '.data_added_packed // .data_added' <<<"$summary" | numfmt --to=ie
 snap=$(jq -r '.snapshot_id[0:8]' <<<"$summary")
 log "snapshot $snap, added $added"
 
+home_line=""
+if ((HOME_BACKUP)); then
+  log "== restic backup $HOME"
+  if backup_home; then
+    log "home snapshot $HOME_SNAP, added $HOME_ADDED"
+    home_line=" Home: \`$HOME_SNAP\`, uploaded $HOME_ADDED."
+  fi
+fi
+
 log "== restic forget --prune"
 restic forget --host "$RESTIC_HOST" --keep-daily "$KEEP_DAILY" --keep-weekly "$KEEP_WEEKLY" \
   --keep-monthly "$KEEP_MONTHLY" --prune --quiet || fail "restic forget/prune failed"
@@ -125,7 +143,7 @@ duration=$(($(date +%s) - START))
 log "done in ${duration}s, repo $repo_size"
 
 if ((${#ERRORS[@]} == 0)) && ((NOTIFY_ON_SUCCESS)); then
-  body="Snapshot \`$snap\`: collected $SIZE, uploaded $added, repo $repo_size, ${duration}s."
+  body="Docker: \`$snap\`, collected $SIZE, uploaded $added.$home_line Repo $repo_size, ${duration}s."
   if ((${#WARNINGS[@]})); then
     body+=$'\n\nWarnings:\n'$(printf -- '- %s\n' "${WARNINGS[@]}")
   fi
