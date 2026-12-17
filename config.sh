@@ -70,7 +70,8 @@ HOME_EXCLUDES=(
 
 # System files copied as root into the docker snapshot (_host/system/system.tar),
 # plus package lists. Needs passwordless sudo; skipped with a warning without it.
-SYSTEM_PATHS=(/etc /usr/local /opt /root /var/spool/cron)
+# /var/lib/zerotier-one: the node identity (same ZeroTier address, authorization and IP).
+SYSTEM_PATHS=(/etc /usr/local /opt /root /var/spool/cron /var/lib/zerotier-one)
 
 # Directories skipped while looking for .env files in a project repo.
 ENV_SEARCH_PRUNE=(node_modules .git .claude vendor dist build .venv venv target .next)

@@ -34,9 +34,9 @@ editing anything. For each one:
 | `<unit>/data/<container>/<mount>/` | contents of volumes and bind-mounted dirs |
 | `<unit>/db/<container>.pg_dumpall.sql` | `pg_dumpall` of Postgres containers (their data dir is not copied) |
 | `<unit>/meta/` | `docker inspect` of each container and volume, git remote / HEAD / status |
-| `_host/meta/` | crontab, `docker ps`, image digests, volume list, `mounts.tsv` (where each data copy came from) |
+| `_host/meta/` | crontab, `docker ps`, image digests, volume list, `networks.json` (docker networks with subnets), `mounts.tsv` (where each data copy came from) |
 | `_host/workspace/` | `repos.tsv`: every git repo under `$HOME` with branch, HEAD, upstream, local-only commits, changed / untracked files, stashes, origin; `branches.tsv` |
-| `_host/system/` | `system.tar` (`/etc`, `/usr/local`, `/opt`, `/root`, cron spool, taken as root), dpkg / apt / snap package lists, enabled units, OS / docker versions |
+| `_host/system/` | `system.tar` (`/etc`, `/usr/local`, `/opt`, `/root`, cron spool, ZeroTier identity `/var/lib/zerotier-one`, taken as root), dpkg / apt / snap package lists, enabled units, OS / docker versions |
 | `_host/fs/` | `EXTRA_PATHS` |
 
 How the data stays consistent without stopping containers:
@@ -105,13 +105,23 @@ sessions by the absolute project path, git worktrees and herdr store absolute pa
 1. Install Ubuntu, create the user, `sudo` for it. Install docker with
    `{"data-root": "/home/docker-data"}` in `/etc/docker/daemon.json`.
 2. Put the NAS ssh key into `~/.ssh` and the `synology-serbia` alias into `~/.ssh/config`,
-   install restic into `~/.local/bin`, put the password into `~/.config/backuper/restic-password`,
+   install restic into `~/.local/bin`, (the NAS is reached over ZeroTier: until step 4 brings the
+   old identity back, join the network with a new one and authorize it, or use the NAS's LAN address), put the password into `~/.config/backuper/restic-password`,
    clone this repo into `~/pet-projects/backuper`.
 3. `./restore.sh home latest --in-place`: the home dir with all repos (no cloning
    needed, `.git` is in the snapshot), Claude Code and herdr sessions.
 4. System: `./restore.sh fetch _host`, then take what is needed from
-   `_host/system/system.tar` (`sudo tar -xpf ... -C / etc/cloudflared ...`; do not untar
+   `_host/system/system.tar` (`sudo tar -xpf ... -C / usr/local/bin ...`; do not untar
    all of `/etc` over a new install) and install packages from `apt-manual.txt`.
+   Networks:
+   - ZeroTier: install `zerotier-one`, `sudo systemctl stop zerotier-one`,
+     `sudo tar -xpf system.tar -C / var/lib/zerotier-one`, start it again. Same node
+     address, so it stays authorized in the network with the same IP.
+   - Cloudflare Tunnel: install `cloudflared`, extract `etc/systemd/system/cloudflared.service`
+     (the tunnel token is in it), `sudo systemctl daemon-reload && sudo systemctl enable --now cloudflared`.
+     `~/.cloudflared` comes back with the home dir.
+   - LAN address: `etc/netplan/`. Docker networks are created by `docker compose up`;
+     none of them is `external`, `_host/meta/networks.json` is for reference.
 5. Toolchains back: nvm / node, rustup, go, Claude Code (`curl -fsSL https://claude.ai/install.sh | bash`),
    then `npm install` / builds in the projects you use.
 6. `./restore.sh docker-data latest`: bind dirs and volumes with their owners.

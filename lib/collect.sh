@@ -138,6 +138,8 @@ collect_global() {
   docker ps -a --format '{{.Names}}\t{{.Image}}\t{{.Status}}' >"$g/meta/docker-ps.txt"
   docker image ls --digests --format '{{.Repository}}:{{.Tag}}\t{{.Digest}}\t{{.ID}}' >"$g/meta/images.txt"
   docker volume ls --format '{{.Name}}' >"$g/meta/volumes.txt"
+  # Compose recreates its own networks; this is for reference (subnets, who is attached).
+  docker network ls -q | xargs -r docker network inspect >"$g/meta/networks.json"
   systemctl --user list-timers --all --no-pager >"$g/meta/user-timers.txt" 2>&1 || true
   for p in "${EXTRA_PATHS[@]}"; do copy_host_path "$p" "$g/fs"; done
 }
